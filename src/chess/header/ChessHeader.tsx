@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import LanguageSelector from "../../i18n/LanguageSelector";
 import { useI18n } from "../../i18n/I18nProvider";
 import { fetchEngineCapabilities } from "../api/engineCapabilitiesApi";
+import { ENGINE_CONFIG_OVERVIEW_CHANGED_EVENT, ENGINE_RUNTIME_ASSIGNMENTS_CHANGED_EVENT } from "../engine/engineRuntimeEvents";
 import DataMenu from "./DataMenu";
 import RuntimeDiagnosticsDialog from "./RuntimeDiagnosticsDialog";
 
@@ -64,11 +65,15 @@ export default function ChessHeader({
         if (!cancelled) setGameAnalysisAvailable(false);
       }
     };
+    // A native UCI capability probe starts engine executables. Never poll it:
+    // only check on initial mount and when a profile/configuration changes.
     void refresh();
-    const intervalId = window.setInterval(() => { void refresh(); }, 5000);
+    window.addEventListener(ENGINE_RUNTIME_ASSIGNMENTS_CHANGED_EVENT, refresh);
+    window.addEventListener(ENGINE_CONFIG_OVERVIEW_CHANGED_EVENT, refresh);
     return () => {
       cancelled = true;
-      window.clearInterval(intervalId);
+      window.removeEventListener(ENGINE_RUNTIME_ASSIGNMENTS_CHANGED_EVENT, refresh);
+      window.removeEventListener(ENGINE_CONFIG_OVERVIEW_CHANGED_EVENT, refresh);
     };
   }, []);
 
