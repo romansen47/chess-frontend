@@ -19,11 +19,13 @@ interface ChessBoardProps {
 
 export const ChessBoard: React.FC<ChessBoardProps> = ({ uiPreferences }) => {
   const [broadcastActive, setBroadcastActive] = useState(false);
+  const [broadcastDialogOpen, setBroadcastDialogOpen] = useState(false);
   const [broadcastFollowing, setBroadcastFollowing] = useState(true);
   const [broadcastSelectedPly, setBroadcastSelectedPly] = useState<number | null>(null);
   const [broadcastStopSignal, setBroadcastStopSignal] = useState(0);
   function stopBroadcast() {
     setBroadcastActive(false);
+    setBroadcastDialogOpen(false);
     setBroadcastSelectedPly(null);
     setBroadcastStopSignal((value) => value + 1);
   }
@@ -195,6 +197,9 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({ uiPreferences }) => {
     flipBoardOrientation={flipBoardOrientation}
     broadcast={{
       active: broadcastActive,
+      dialogOpen: broadcastDialogOpen,
+      openDialog: () => setBroadcastDialogOpen(true),
+      closeDialog: () => setBroadcastDialogOpen(false),
       following: broadcastFollowing,
       selectedPly: broadcastSelectedPly,
       setSelectedPly: setBroadcastSelectedPly,
