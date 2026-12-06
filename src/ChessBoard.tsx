@@ -1,3 +1,5 @@
+import { useState } from "react";
+import type { UciGameResponse } from "./chess/types";
 import { useComputerMoves } from "./chess/game/useComputerMoves";
 import { useAnalysisController } from "./chess/analysis/useAnalysisController";
 import { useBoardInteraction } from "./chess/board/useBoardInteraction";
@@ -16,6 +18,12 @@ interface ChessBoardProps {
 }
 
 export const ChessBoard: React.FC<ChessBoardProps> = ({ uiPreferences }) => {
+  const [broadcastActive, setBroadcastActive] = useState(false);
+  const [broadcastStopSignal, setBroadcastStopSignal] = useState(0);
+  function stopBroadcast() {
+    setBroadcastActive(false);
+    setBroadcastStopSignal((value) => value + 1);
+  }
   const board = useChessBoardState();
   const engine = useChessEngineState(
     uiPreferences.preferences.liveEvaluationSource,
@@ -107,6 +115,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({ uiPreferences }) => {
     engine,
     game,
     analysisReplayActive: analysis.analysisReplayActive,
+    broadcastActive,
     analysisReplayActiveRef: analysis.analysisReplayActiveRef,
     setAnalysisSettings: analysis.setAnalysisSettings,
   });
@@ -158,6 +167,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({ uiPreferences }) => {
     synchronizeAfterMoveSequence: move.synchronizeAfterMoveSequence,
     resetBoardInteraction: interaction.resetBoardInteraction,
     loadBoardFromBackend: move.loadBoardFromBackend,
+    onGameReplacement: stopBroadcast,
   });
   lifecycleRuntimeRef.current = lifecycle;
 
@@ -180,5 +190,12 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({ uiPreferences }) => {
     computer={computer}
     uiPreferences={uiPreferences}
     flipBoardOrientation={flipBoardOrientation}
+    broadcast={{
+      active: broadcastActive,
+      stopSignal: broadcastStopSignal,
+      onActiveChange: setBroadcastActive,
+      onGame: (imported: UciGameResponse, initial: boolean) => lifecycle.applyBroadcastGame(imported, initial),
+      stop: stopBroadcast,
+    }}
   />;
 };
