@@ -70,6 +70,7 @@ describe("useChessLiveEvaluation lifecycle", () => {
       engine,
       game,
       analysisReplayActive: false,
+      broadcastActive: false,
       analysisReplayActiveRef: { current: false },
       setAnalysisSettings: vi.fn(),
     };
