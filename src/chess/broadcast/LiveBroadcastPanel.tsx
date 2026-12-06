@@ -54,7 +54,7 @@ export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal,
     setLastUpdated(null);
     onFollowingChange(true);
     setUrl(urlInput.trim());
-    setDialogOpen(false);
+    onDialogClose();
   }
 
   useEffect(() => {
