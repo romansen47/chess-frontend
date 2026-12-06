@@ -20,6 +20,7 @@ interface ChessHeaderProps {
   onOpenDatabase: () => void;
   onTerminateProgram: () => void;
   onToggleSettings: () => void;
+  onOpenBroadcast: () => void;
 }
 
 export default function ChessHeader({
@@ -38,6 +39,7 @@ export default function ChessHeader({
   onOpenDatabase,
   onTerminateProgram,
   onToggleSettings,
+  onOpenBroadcast,
 }: ChessHeaderProps) {
   const { language, t } = useI18n();
   const analysisBusy = analysisReplayActive && !analysisReplayFinished;
@@ -138,6 +140,16 @@ export default function ChessHeader({
           onExportAnalysisPgn={onExportAnalysisPgn}
           onTerminateProgram={onTerminateProgram}
         />
+
+        <button
+          type="button"
+          className="top-engine-button"
+          onClick={onOpenBroadcast}
+          disabled={terminatingProgram || analysisBusy}
+          title="Open a Lichess or public PGN broadcast"
+        >
+          Live Broadcast
+        </button>
 
         <button className="top-engine-button engine-settings" onClick={onToggleSettings} title={t("settings.title")}>
           {t("settings.title")}
