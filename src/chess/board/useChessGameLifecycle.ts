@@ -1,5 +1,6 @@
 import { useEffect, type ChangeEvent } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
+import { reportBrowserDiagnostic } from "../diagnostics/browserDiagnostics";
 import type { ChessDatabaseLoadedGame } from "../database/chessDatabaseTypes";
 import { formatPlayerDisplayName, formatTimeControlFromSettings } from "../game/gameFormatters";
 import { projectGameState, type GameStateProjectionSource } from "../game/gameStateProjection";
@@ -243,7 +244,36 @@ export function useChessGameLifecycle(options: Options) {
     );
     if (engine.engineAutoUpdateRef.current && projection.liveEvaluationPosition
         && !sameLiveEvaluationPosition(previousPosition, projection.liveEvaluationPosition)) {
-      await engine.liveEvaluationControllerRef.current?.updatePosition(projection.liveEvaluationPosition);
+      // A stalled engine/worker must never block the next broadcast poll.
+      const position = projection.liveEvaluationPosition;
+      reportBrowserDiagnostic("EVALUATION_POSITION_START", `plies=${position.uciMoves.length}`);
+      const started = Date.now();
+      try {
+        const update = engine.liveEvaluationControllerRef.current?.updatePosition(position);
+        if (update) {
+          const slowTimer = window.setTimeout(() => {
+            reportBrowserDiagnostic("EVALUATION_POSITION_SLOW",
+              `plies=${position.uciMoves.length} elapsedMs=${Date.now() - started}`);
+          }, 8_000);
+          void update.then(
+            () => {
+              window.clearTimeout(slowTimer);
+              reportBrowserDiagnostic("EVALUATION_POSITION_OK",
+                `plies=${position.uciMoves.length} elapsedMs=${Date.now() - started}`);
+            },
+            (error: unknown) => {
+              window.clearTimeout(slowTimer);
+              console.warn("[applyBroadcastGame] evaluation update failed", error);
+              reportBrowserDiagnostic("EVALUATION_POSITION_ERROR",
+                `plies=${position.uciMoves.length} elapsedMs=${Date.now() - started} type=${error instanceof Error ? error.name : "unknown"}`);
+            },
+          );
+        }
+      } catch (error) {
+        console.warn("[applyBroadcastGame] evaluation update failed", error);
+        reportBrowserDiagnostic("EVALUATION_POSITION_ERROR",
+          `plies=${position.uciMoves.length} type=${error instanceof Error ? error.name : "unknown"}`);
+      }
     }
   }
 
