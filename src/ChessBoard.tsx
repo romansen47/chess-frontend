@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { UciGameResponse } from "./chess/types";
+import { broadcastMoveSound } from "./chess/broadcast/broadcastMoveSound";
 import { useComputerMoves } from "./chess/game/useComputerMoves";
 import { useAnalysisController } from "./chess/analysis/useAnalysisController";
 import { useBoardInteraction } from "./chess/board/useBoardInteraction";
@@ -211,8 +212,10 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({ uiPreferences }) => {
       stopSignal: broadcastStopSignal,
       onActiveChange: setBroadcastActive,
       onGame: async (imported: UciGameResponse, initial: boolean) => {
+        const sound = broadcastMoveSound(board.latestMovePlyRef.current, imported, initial);
         await lifecycle.applyBroadcastGame(imported, initial);
         setBroadcastSelectedPly(null);
+        if (sound) void move.playGameSound(sound);
       },
       stop: stopBroadcast,
     }}
