@@ -55,7 +55,7 @@ interface Props {
 }
 
 export default function ChessBoardContainer({
-  board, engine, game, analysis, interaction, live, move, lifecycle, computer, uiPreferences, flipBoardOrientation,
+  board, engine, game, analysis, interaction, live, move, lifecycle, computer, uiPreferences, flipBoardOrientation, broadcast,
 }: Props) {
   useAnalysisLineAnimation({
     replayActive: analysis.analysisReplayActive,
