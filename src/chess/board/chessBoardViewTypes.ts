@@ -92,6 +92,7 @@ export interface DialogActions {
 }
 
 export interface ChessBoardViewProps {
+  broadcastPanel: ReactNode;
   headerProps: ComponentProps<typeof ChessHeader>;
   movePanelProps: ComponentProps<typeof MovePanel>;
   boardProps: ComponentProps<typeof Board>;
