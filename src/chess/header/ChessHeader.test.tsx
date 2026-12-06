@@ -52,11 +52,12 @@ describe("ChessHeader engine availability", () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
   it("does not start new engine processes on a timer", async () => {
-    render(<ChessHeader {...props} />);
+    const { unmount } = render(<ChessHeader {...props} />);
     await waitFor(() => expect(fetchEngineCapabilities).toHaveBeenCalledTimes(1));
     vi.useFakeTimers();
     await act(async () => { vi.advanceTimersByTime(60_000); });
     expect(fetchEngineCapabilities).toHaveBeenCalledTimes(1);
+    unmount();
   });
 
   it("probes only after explicit configuration or runtime-profile changes", async () => {
