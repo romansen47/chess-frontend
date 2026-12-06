@@ -11,8 +11,8 @@ export async function fetchBroadcastPgn(url: string): Promise<string> {
 }
 
 /** Ephemeral import: no database write for each incoming broadcast move. */
-export function selectBroadcastGame(pgn: string): Promise<UciGameResponse> {
-  return requestJson<UciGameResponse>("/api/broadcast/game", {
+export function selectBroadcastGame(pgn: string, refresh = false): Promise<UciGameResponse> {
+  return requestJson<UciGameResponse>(`/api/broadcast/game?refresh=${refresh}`, {
     method: "POST",
     headers: { "Content-Type": "text/plain; charset=utf-8" },
     body: pgn,
