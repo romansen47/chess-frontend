@@ -7,6 +7,7 @@ import {
 import { useI18n } from "../../i18n/I18nProvider";
 import { fetchGameSnapshot } from "../api/gameApi";
 import { createLiveEvaluationPosition } from "../evaluation/liveEvaluationPosition";
+import { ENGINE_CONFIG_OVERVIEW_CHANGED_EVENT } from "../engine/engineRuntimeEvents";
 import { visibleLiveEvaluationError } from "../evaluation/liveEvaluationError";
 import type { AnalysisReplaySettings } from "../types";
 import type { ChessBoardState } from "./useChessBoardState";
@@ -88,6 +89,7 @@ export function useChessLiveEvaluation(options: Options) {
 
   function handleEngineConfigOverviewChange(data: EngineConfigOverview) {
     engine.setEngineConfigOverview(data);
+    window.dispatchEvent(new Event(ENGINE_CONFIG_OVERVIEW_CHANGED_EVENT));
     engine.setEngineConfigLoadError(null);
     options.setAnalysisSettings((previous) => {
       if (data.profiles.some((profile) => profile.id === previous.engineProfileId)) return previous;
