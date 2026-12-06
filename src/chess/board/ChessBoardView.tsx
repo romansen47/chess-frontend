@@ -20,7 +20,7 @@ export default function ChessBoardView(props: ChessBoardViewProps) {
   const [mobileWorkspaceTab, setMobileWorkspaceTab] = useState<MobileWorkspaceTab>("moves");
 
   const {
-    headerProps, movePanelProps, boardProps,
+    headerProps, broadcastPanel, movePanelProps, boardProps,
     showChessDatabaseDialog, closeChessDatabaseDialog, onDatabaseGameLoaded,
     uciFileInputRef, onUciFileSelected,
     analysisReplayActive, uciAnalysisLoaded, clock, clockError, historicalClock,
@@ -32,6 +32,7 @@ export default function ChessBoardView(props: ChessBoardViewProps) {
 
   return <>
     <ChessHeader {...headerProps} />
+    {broadcastPanel}
     {showChessDatabaseDialog && <ChessDatabaseDialog onClose={closeChessDatabaseDialog} onGameLoaded={onDatabaseGameLoaded} />}
     <input ref={uciFileInputRef} className={SINGLE_GAME_PGN_INPUT_CLASS} type="file"
       accept=".pgn,.txt,application/x-chess-pgn,text/plain" style={{ display: "none" }}
