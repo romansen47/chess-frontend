@@ -4,6 +4,8 @@ import {
 } from "../analysis/analysisBoardArrows";
 import { historicalClock } from "../analysis/historicalClock";
 import type { MouseEvent } from "react";
+import LiveBroadcastPanel from "../broadcast/LiveBroadcastPanel";
+import type { UciGameResponse } from "../types";
 import AnalysisReplayContent from "../analysis/AnalysisReplayContent";
 import type { AnalysisController } from "../analysis/useAnalysisController";
 import { useAnalysisLineAnimation } from "../analysis/useAnalysisLineAnimation";
@@ -43,6 +45,13 @@ interface Props {
   computer: ComputerState;
   uiPreferences: UiPreferencesController;
   flipBoardOrientation: () => void;
+  broadcast: {
+    active: boolean;
+    stopSignal: number;
+    onActiveChange: (active: boolean) => void;
+    onGame: (game: UciGameResponse, initial: boolean) => Promise<void>;
+    stop: () => void;
+  };
 }
 
 export default function ChessBoardContainer({
@@ -169,6 +178,11 @@ export default function ChessBoardContainer({
   }
 
   return <ChessBoardView
+    broadcastPanel={<LiveBroadcastPanel
+      onGame={broadcast.onGame}
+      onActiveChange={broadcast.onActiveChange}
+      stopSignal={broadcast.stopSignal}
+    />}
     headerProps={{
       analysisReplayActive: analysis.analysisReplayActive,
       analysisReplayRunning: analysis.isAnalysisReplayRunning,
@@ -177,7 +191,7 @@ export default function ChessBoardContainer({
       uciAnalysisLoaded: board.uciAnalysisLoaded,
       terminatingProgram: engine.isTerminatingProgram,
       onCancelAnalysis: () => void analysis.cancelAnalysisReplay(),
-      onOpenAnalysis: analysis.openAnalysisSettingsDialog,
+      onOpenAnalysis: () => { broadcast.stop(); analysis.openAnalysisSettingsDialog(); },
       onExportAnalysisPgn: analysis.saveAnalysisPgn,
       onNewGame: lifecycle.openGameSettingsDialog,
       onExportCurrentGame: () => void lifecycle.saveUciGame(),
@@ -269,6 +283,7 @@ export default function ChessBoardContainer({
       showSettings: engine.showSettings, engineConfigOverview: engine.engineConfigOverview,
       engineConfigLoadError: engine.engineConfigLoadError, analysisReplayActive: analysis.analysisReplayActive,
       analysisReplayFinished: analysis.analysisReplayFinished, uciAnalysisLoaded: board.uciAnalysisLoaded,
+      broadcastActive: broadcast.active,
       engineAutoUpdate: engine.engineAutoUpdate, liveEvaluationBar: engine.liveEvaluationBar,
       analysisEvaluationEnabled: analysis.analysisEvaluationEnabled,
       analysisSelectedPosition: analysis.analysisSelectedPosition, analysisVariationMoves: analysis.analysisVariationMoves,
@@ -318,7 +333,7 @@ export default function ChessBoardContainer({
       setGameSettings: game.setGameSettings, closeGameSettings: () => game.setShowGameSettingsDialog(false),
       startNewGame: lifecycle.startNewGame, setAnalysisSettings: analysis.setAnalysisSettings,
       closeAnalysisSettings: () => analysis.setShowAnalysisSettingsDialog(false),
-      startAnalysisReplay: analysis.startAnalysisReplay, saveUciGame: lifecycle.saveUciGame,
+      startAnalysisReplay: () => { broadcast.stop(); return analysis.startAnalysisReplay(); }, saveUciGame: lifecycle.saveUciGame,
       openUciFilePicker: lifecycle.openUciFilePicker, openGameSettingsDialog: lifecycle.openGameSettingsDialog,
       openAnalysisSettingsDialog: analysis.openAnalysisSettingsDialog,
     }}
