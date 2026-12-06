@@ -5,6 +5,7 @@ import {
 import { historicalClock } from "../analysis/historicalClock";
 import type { MouseEvent } from "react";
 import LiveBroadcastPanel from "../broadcast/LiveBroadcastPanel";
+import { useBroadcastClock } from "../broadcast/useBroadcastClock";
 import { mapPositionStringToLocalPieces } from "./positionUtils";
 import type { UciGameResponse } from "../types";
 import AnalysisReplayContent from "../analysis/AnalysisReplayContent";
@@ -48,6 +49,9 @@ interface Props {
   flipBoardOrientation: () => void;
   broadcast: {
     active: boolean;
+    dialogOpen: boolean;
+    openDialog: () => void;
+    closeDialog: () => void;
     following: boolean;
     selectedPly: number | null;
     setSelectedPly: (ply: number | null) => void;
@@ -138,6 +142,15 @@ export default function ChessBoardContainer({
     analysisBoardDecorationOptions,
   );
 
+  const broadcastClock = useBroadcastClock({
+    active: broadcast.active,
+    following: broadcast.following,
+    selectedPly: broadcast.selectedPly,
+    latestPly: board.latestMovePlyRef.current,
+    annotations: analysis.gameAnnotations,
+    result: analysis.analysisGameMetadata.Result ?? null,
+  });
+
   const analysisContent = (
     <AnalysisReplayContent
       state={analysisViewState}
@@ -188,6 +201,8 @@ export default function ChessBoardContainer({
       onActiveChange={broadcast.onActiveChange}
       stopSignal={broadcast.stopSignal}
       following={broadcast.following}
+      dialogOpen={broadcast.dialogOpen}
+      onDialogClose={broadcast.closeDialog}
       onFollowingChange={broadcast.onFollowingChange}
     />}
     headerProps={{
@@ -206,6 +221,7 @@ export default function ChessBoardContainer({
       onOpenDatabase: () => engine.setShowChessDatabaseDialog(true),
       onTerminateProgram: () => void lifecycle.terminateProgram(),
       onToggleSettings: () => engine.setShowSettings((previous) => !previous),
+      onOpenBroadcast: broadcast.openDialog,
     }}
     movePanelProps={{
       state: {
@@ -290,9 +306,8 @@ export default function ChessBoardContainer({
     uciFileInputRef={game.uciFileInputRef} onUciFileSelected={lifecycle.handleUciFileSelected}
     analysisReplayActive={analysis.analysisReplayActive} uciAnalysisLoaded={board.uciAnalysisLoaded}
     clock={game.clock} clockError={game.clockError}
-    historicalClock={historicalClock(analysis.gameAnnotations,
-      broadcast.active ? (broadcast.selectedPly ?? board.latestMovePlyRef.current)
-        : analysis.analysisSelectedPosition?.ply ?? null, analysis.analysisVariationMoves.length)}
+    historicalClock={broadcast.active ? broadcastClock : historicalClock(analysis.gameAnnotations,
+      analysis.analysisSelectedPosition?.ply ?? null, analysis.analysisVariationMoves.length)}
     boardTheme={uiPreferences.preferences.boardTheme}
     whiteComputerEnabled={computer.whiteComputerEnabled} blackComputerEnabled={computer.blackComputerEnabled}
     toggleWhiteComputer={() => computer.updateWhiteComputerEnabled(!computer.whiteComputerEnabled)}
