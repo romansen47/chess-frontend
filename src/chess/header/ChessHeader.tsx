@@ -3,6 +3,7 @@ import LanguageSelector from "../../i18n/LanguageSelector";
 import { useI18n } from "../../i18n/I18nProvider";
 import { fetchEngineCapabilities } from "../api/engineCapabilitiesApi";
 import DataMenu from "./DataMenu";
+import RuntimeDiagnosticsDialog from "./RuntimeDiagnosticsDialog";
 
 interface ChessHeaderProps {
   analysisReplayActive: boolean;
@@ -44,6 +45,7 @@ export default function ChessHeader({
   const { language, t } = useI18n();
   const analysisBusy = analysisReplayActive && !analysisReplayFinished;
   const [gameAnalysisAvailable, setGameAnalysisAvailable] = useState<boolean | null>(null);
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -74,6 +76,7 @@ export default function ChessHeader({
   const analysisUnavailableTitle = "Keine funktionsbereite native Engine für die Analyse verfügbar.";
 
   return (
+    <>
     <header className="app-header">
       <h1 className="app-title" translate="no" aria-label="ChessAnalysisTool">
         <img className="app-title-logo" src="/favicon.png" alt="" aria-hidden="true" />
@@ -155,8 +158,12 @@ export default function ChessHeader({
           {t("settings.title")}
         </button>
 
+        {debugMode && <button className="top-engine-button" type="button"
+          onClick={() => setShowDiagnostics(true)}>Diagnose</button>}
+
         <LanguageSelector />
       </div>
     </header>
-  );
+    {showDiagnostics && <RuntimeDiagnosticsDialog onClose={() => setShowDiagnostics(false)} />}
+  </>);
 }
