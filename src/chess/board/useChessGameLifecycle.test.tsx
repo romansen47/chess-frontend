@@ -15,6 +15,7 @@ import type { ChessEngineState } from "./useChessEngineState";
 import type { ChessGameState } from "./useChessGameState";
 import { useChessGameLifecycle } from "./useChessGameLifecycle";
 
+vi.mock("../diagnostics/browserDiagnostics", () => ({ reportBrowserDiagnostic: vi.fn() }));
 vi.mock("../../i18n/I18nProvider", () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
@@ -151,4 +152,71 @@ describe("useChessGameLifecycle", () => {
     expect(board.setUciAnalysisLoaded).toHaveBeenCalledWith(false);
     expect(game.setGameEndState).toHaveBeenCalledWith(null);
   });
+  it("does not block a broadcast update on a stalled evaluation promise", async () => {
+    let finishEvaluation!: () => void;
+    const pendingEvaluation = new Promise<void>((resolve) => {
+      finishEvaluation = resolve;
+    });
+    const updatePosition = vi.fn(() => pendingEvaluation);
+    const board = {
+      uciAnalysisLoaded: true,
+      uciAnalysisLoadedRef: { current: true },
+      liveEvaluationPositionRef: { current: { uciMoves: [] } },
+      latestMovePlyRef: { current: 0 },
+      setMoves: vi.fn(), setPieces: vi.fn(), setLastMove: vi.fn(),
+      setUciAnalysisLoaded: vi.fn(), setIsLoadingMoves: vi.fn(),
+      setLoadError: vi.fn(), setHoverPreview: vi.fn(),
+    } as unknown as ChessBoardState;
+    const engine = {
+      engineAutoUpdateRef: { current: true },
+      liveEvaluationControllerRef: { current: { updatePosition } },
+      setEngineAutoUpdate: vi.fn(), setEngineEval: vi.fn(),
+      resetEngineEvaluationHistory: vi.fn(), setLiveEvaluationBar: vi.fn(),
+    } as unknown as ChessEngineState;
+    const game = {
+      setClock: vi.fn(), setClockError: vi.fn(), setGameEndState: vi.fn(),
+      setShowGameEndDialog: vi.fn(), setGameSettings: vi.fn(),
+      setGameSettingsError: vi.fn(), setOpenings: vi.fn(),
+      setShowGameSettingsDialog: vi.fn(), setIsStartingNewGame: vi.fn(),
+      uciFileInputRef: { current: null },
+    } as unknown as ChessGameState;
+    const analysis = {
+      replayActiveRef: { current: false },
+      restoreAnnotations: vi.fn(), restoreGameMetadata: vi.fn(),
+      restoreReplayAfterReload: vi.fn().mockResolvedValue(undefined),
+      setImportedPlayers: vi.fn(), setShowSettingsDialog: vi.fn(),
+      stopEvaluation: vi.fn().mockResolvedValue(undefined),
+      resetState: vi.fn(), resetAnnotations: vi.fn(),
+      setWhitePlayerName: vi.fn(), setBlackPlayerName: vi.fn(),
+    };
+    const { result } = renderHook(() => useChessGameLifecycle({
+      board, engine, game, analysis,
+      whiteComputerEnabled: false, blackComputerEnabled: false,
+      disablePlayerEngines: vi.fn().mockResolvedValue(undefined),
+      stopLiveEvaluation: vi.fn().mockResolvedValue(undefined),
+      loadEngineConfigs: vi.fn().mockResolvedValue(undefined),
+      requestComputerMoveIfEnabled: vi.fn().mockResolvedValue(undefined),
+      synchronizeAfterMoveSequence: vi.fn().mockResolvedValue(undefined),
+      resetBoardInteraction: vi.fn(),
+      loadBoardFromBackend: vi.fn().mockResolvedValue(undefined),
+    }));
+    await waitFor(() => expect(fetchGameSnapshot).toHaveBeenCalled());
+    board.liveEvaluationPositionRef.current = { uciMoves: [] };
+
+    await act(async () => {
+      await result.current.applyBroadcastGame({
+        totalPlies: 1,
+        sideToMove: "black",
+        position: "",
+        moves: [{ ply: 1, uci: "e2e4", san: "e4", position: "" }],
+        whitePlayerName: "White", blackPlayerName: "Black",
+      }, false);
+    });
+
+    expect(updatePosition).toHaveBeenCalledTimes(1);
+    expect(board.latestMovePlyRef.current).toBe(1);
+    finishEvaluation();
+    await act(async () => { await pendingEvaluation; });
+  });
+
 });
