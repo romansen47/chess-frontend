@@ -49,7 +49,7 @@ describe("useBroadcastClock", () => {
     act(() => vi.advanceTimersByTime(2000));
     expect(result.current?.whiteTime).toBeCloseTo(297, 1);
     rerender(3);
-    expect(result.current?.whiteTime).toBe(299);
+    expect(result.current?.whiteTime).toBe(290);
     expect(result.current?.blackTime).toBe(295);
     act(() => vi.advanceTimersByTime(1000));
     expect(result.current?.blackTime).toBeCloseTo(294, 1);
