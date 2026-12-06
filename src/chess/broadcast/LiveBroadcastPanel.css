@@ -1,0 +1,9 @@
+.broadcast-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:0.6rem; padding:0.5rem 1rem; border-bottom:1px solid #7775; }
+.broadcast-toolbar select { max-width:min(36rem, 80vw); min-width:10rem; }
+.broadcast-toolbar strong { font-size:0.8rem; }
+.broadcast-error { color:#b42b2b; font-size:0.85rem; }
+.broadcast-dialog-backdrop { position:fixed; inset:0; z-index:2000; display:grid; place-items:center; background:#0009; }
+.broadcast-dialog { background:var(--panel-bg, #fff); color:var(--text-color, #222); border-radius:0.5rem; padding:1.5rem; width:min(35rem, 92vw); display:grid; gap:0.8rem; box-shadow:0 12px 40px #0005; }
+.broadcast-dialog input { width:100%; min-width:0; padding:0.5rem; box-sizing:border-box; }
+.broadcast-dialog p { font-size:0.85rem; }
+.broadcast-actions { display:flex; justify-content:flex-end; gap:0.75rem; }
