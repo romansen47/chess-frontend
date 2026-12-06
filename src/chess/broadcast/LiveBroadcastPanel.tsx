@@ -76,9 +76,9 @@ export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal,
           lastImportedRef.current?.index !== gameIndex
           || lastImportedRef.current?.pgn !== selected.pgn
         )) {
-          const imported = await selectBroadcastGame(selected.pgn);
-          if (cancelled) return;
           const initial = lastImportedRef.current?.index !== gameIndex;
+          const imported = await selectBroadcastGame(selected.pgn, !initial);
+          if (cancelled) return;
           await onGameRef.current(imported, initial);
           if (cancelled) return;
           lastImportedRef.current = { index: gameIndex, pgn: selected.pgn };
