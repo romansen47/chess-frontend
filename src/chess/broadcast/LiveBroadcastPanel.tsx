@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchBroadcastPgn, selectBroadcastGame } from "./broadcastApi";
+import { reportBrowserDiagnostic } from "../diagnostics/browserDiagnostics";
 import { splitBroadcastPgn, type BroadcastGame } from "./broadcastPgn";
 import type { UciGameResponse } from "../types";
 import "./LiveBroadcastPanel.css";
@@ -63,6 +64,8 @@ export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal,
     let timeout: number | undefined;
     async function refresh() {
       let delay = POLL_INTERVAL_MS;
+      const started = Date.now();
+      reportBrowserDiagnostic("BROADCAST_POLL_START", `gameIndex=${gameIndex} following=${following}`);
       setBusy(true);
       try {
         const pgn = await fetchBroadcastPgn(url!);
@@ -73,26 +76,69 @@ export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal,
         setError(null);
         setLastUpdated(new Date().toLocaleTimeString());
         const selected = entries[gameIndex];
+        reportBrowserDiagnostic("BROADCAST_POLL_OK",
+          `games=${entries.length} elapsedMs=${Date.now() - started} changed=${Boolean(selected && following && (lastImportedRef.current?.index !== gameIndex || lastImportedRef.current?.pgn !== selected.pgn))}`);
         if (selected && following && (
           lastImportedRef.current?.index !== gameIndex
           || lastImportedRef.current?.pgn !== selected.pgn
         )) {
           const initial = lastImportedRef.current?.index !== gameIndex;
+          const importStarted = Date.now();
+          reportBrowserDiagnostic("BROADCAST_IMPORT_START",
+            `gameIndex=${gameIndex} initial=${initial} pgnBytes=${selected.pgn.length}`);
           const imported = await selectBroadcastGame(selected.pgn, !initial);
           if (cancelled) return;
-          await onGameRef.current(imported, initial);
-          if (cancelled) return;
+          reportBrowserDiagnostic("BROADCAST_IMPORT_OK",
+            `plies=${imported.totalPlies} elapsedMs=${Date.now() - importStarted}`);
+
+          // The next poll must not depend on React rendering, engine workers or
+          // their stop/start promises. Mark this PGN before applying it, so a
+          // stalled callback does not repeatedly reimport the same snapshot.
           lastImportedRef.current = { index: gameIndex, pgn: selected.pgn };
-          onActiveChange(true);
+          const applicationStarted = Date.now();
+          reportBrowserDiagnostic("BROADCAST_APPLY_START",
+            `plies=${imported.totalPlies} initial=${initial}`);
+          try {
+            const application = onGameRef.current(imported, initial);
+            const slowTimer = window.setTimeout(() => {
+              reportBrowserDiagnostic("BROADCAST_APPLY_SLOW",
+                `plies=${imported.totalPlies} elapsedMs=${Date.now() - applicationStarted}`);
+            }, 8_000);
+            void application.then(
+              () => {
+                window.clearTimeout(slowTimer);
+                reportBrowserDiagnostic("BROADCAST_APPLY_OK",
+                  `plies=${imported.totalPlies} elapsedMs=${Date.now() - applicationStarted}`);
+                if (!cancelled) onActiveChange(true);
+              },
+              (error: unknown) => {
+                window.clearTimeout(slowTimer);
+                reportBrowserDiagnostic("BROADCAST_APPLY_ERROR",
+                  `plies=${imported.totalPlies} type=${error instanceof Error ? error.name : "unknown"}`);
+                if (cancelled) return;
+                if (lastImportedRef.current?.index === gameIndex
+                    && lastImportedRef.current?.pgn === selected.pgn) lastImportedRef.current = null;
+                setError(error instanceof Error ? error.message : "Could not apply broadcast game.");
+              },
+            );
+          } catch (error) {
+            reportBrowserDiagnostic("BROADCAST_APPLY_ERROR",
+              `plies=${imported.totalPlies} type=${error instanceof Error ? error.name : "unknown"}`);
+            lastImportedRef.current = null;
+            throw error;
+          }
         }
       } catch (caught) {
         if (cancelled) return;
         const message = caught instanceof Error ? caught.message : "Broadcast refresh failed.";
+        reportBrowserDiagnostic("BROADCAST_POLL_ERROR",
+          `elapsedMs=${Date.now() - started} type=${caught instanceof Error ? caught.name : "unknown"}`);
         setError(message);
         if (message.includes("429")) delay = RATE_LIMIT_INTERVAL_MS;
       } finally {
         if (!cancelled) {
           setBusy(false);
+          reportBrowserDiagnostic("BROADCAST_POLL_SCHEDULED", `delayMs=${delay}`);
           timeout = window.setTimeout(() => { void refresh(); }, delay);
         }
       }
