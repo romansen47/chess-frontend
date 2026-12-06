@@ -32,7 +32,7 @@ export default function EnginePanel({ engine, actions }: EnginePanelProps) {
   return (
     <section className={`engine-panel${engine.showSettings ? " engine-settings-open" : ""}`}>
       <div className="engine-panel-main">
-        {!engine.analysisReplayActive && !engine.uciAnalysisLoaded && (
+        {!engine.analysisReplayActive && (!engine.uciAnalysisLoaded || engine.broadcastActive) && (
           <button
             type="button"
             className={[
@@ -101,7 +101,7 @@ export default function EnginePanel({ engine, actions }: EnginePanelProps) {
 
           <div className="engine-primary-content">
           {engine.analysisReplayActive ? engine.analysisContent
-            : engine.uciAnalysisLoaded ? <div className="engine-placeholder-text">{t("analysis.analyzeTitle")}</div>
+            : engine.uciAnalysisLoaded && !engine.broadcastActive ? <div className="engine-placeholder-text">{t("analysis.analyzeTitle")}</div>
               : <>
                 {evalError && <div className="engine-error">{t("common.error")}: {evalError}</div>}
                 {engine.engineAutoUpdate && !engine.clock?.gameState && (
