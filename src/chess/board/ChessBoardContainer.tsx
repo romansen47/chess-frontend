@@ -5,6 +5,7 @@ import {
 import { historicalClock } from "../analysis/historicalClock";
 import type { MouseEvent } from "react";
 import LiveBroadcastPanel from "../broadcast/LiveBroadcastPanel";
+import { mapPositionStringToLocalPieces } from "./positionUtils";
 import type { UciGameResponse } from "../types";
 import AnalysisReplayContent from "../analysis/AnalysisReplayContent";
 import type { AnalysisController } from "../analysis/useAnalysisController";
@@ -47,6 +48,10 @@ interface Props {
   flipBoardOrientation: () => void;
   broadcast: {
     active: boolean;
+    following: boolean;
+    selectedPly: number | null;
+    setSelectedPly: (ply: number | null) => void;
+    onFollowingChange: (following: boolean) => void;
     stopSignal: number;
     onActiveChange: (active: boolean) => void;
     onGame: (game: UciGameResponse, initial: boolean) => Promise<void>;
@@ -182,6 +187,8 @@ export default function ChessBoardContainer({
       onGame={broadcast.onGame}
       onActiveChange={broadcast.onActiveChange}
       stopSignal={broadcast.stopSignal}
+      following={broadcast.following}
+      onFollowingChange={broadcast.onFollowingChange}
     />}
     headerProps={{
       analysisReplayActive: analysis.analysisReplayActive,
@@ -223,7 +230,8 @@ export default function ChessBoardContainer({
               ),
         whiteActive: !board.uciAnalysisLoaded && game.clock?.sideToMove === "white",
         blackActive: !board.uciAnalysisLoaded && game.clock?.sideToMove === "black",
-        selectedPly: analysis.analysisSelectedPosition?.ply ?? null,
+        selectedPly: broadcast.active ? (broadcast.selectedPly ?? board.latestMovePlyRef.current)
+          : analysis.analysisSelectedPosition?.ply ?? null,
         loadingMoves: board.isLoadingMoves,
         computerThinking: computer.isComputerThinking,
         error: board.loadError,
@@ -249,7 +257,16 @@ export default function ChessBoardContainer({
         showAnnotationTooltip: board.setHoverAnnotationText,
         hideAnnotationTooltip: () => board.setHoverAnnotationText(null),
         flipBoard: flipBoardOrientation,
-        selectPosition: analysis.selectAnalysisPosition,
+        selectPosition: (position, san, ply) => {
+          if (broadcast.active && position?.length === 64) {
+            broadcast.setSelectedPly(ply);
+            broadcast.onFollowingChange(false);
+            board.setPieces(mapPositionStringToLocalPieces(position));
+            board.setLastMove(null);
+            return;
+          }
+          analysis.selectAnalysisPosition(position, san, ply);
+        },
         updateGameAnnotation: analysis.updateGameAnnotation,
         persistGameAnnotations: analysis.persistGameAnnotations,
       },
@@ -274,7 +291,8 @@ export default function ChessBoardContainer({
     analysisReplayActive={analysis.analysisReplayActive} uciAnalysisLoaded={board.uciAnalysisLoaded}
     clock={game.clock} clockError={game.clockError}
     historicalClock={historicalClock(analysis.gameAnnotations,
-      analysis.analysisSelectedPosition?.ply ?? null, analysis.analysisVariationMoves.length)}
+      broadcast.active ? (broadcast.selectedPly ?? board.latestMovePlyRef.current)
+        : analysis.analysisSelectedPosition?.ply ?? null, analysis.analysisVariationMoves.length)}
     boardTheme={uiPreferences.preferences.boardTheme}
     whiteComputerEnabled={computer.whiteComputerEnabled} blackComputerEnabled={computer.blackComputerEnabled}
     toggleWhiteComputer={() => computer.updateWhiteComputerEnabled(!computer.whiteComputerEnabled)}
