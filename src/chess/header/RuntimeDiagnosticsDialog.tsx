@@ -5,6 +5,7 @@ interface DiagnosticStatus {
   file: string;
   lastSample: string;
   lastSampleEpochMillis: number;
+  recentEvents?: string[];
 }
 
 /** Debug-mode-only inspector; the durable log itself lives on the server. */
@@ -43,6 +44,8 @@ export default function RuntimeDiagnosticsDialog({ onClose }: { onClose: () => v
         ? new Date(status.lastSampleEpochMillis).toLocaleString()
         : "–"}</p>
       <pre>{status?.lastSample ?? "Lese Diagnosedaten…"}</pre>
+      <h3>Letzte Ereignisse (Server und Browser)</h3>
+      <pre>{status?.recentEvents?.slice(-30).join("\\n") || "Noch keine Ereignisse"}</pre>
       {error && <p role="alert">Server nicht erreichbar: {error}. Die letzte Messung bleibt angezeigt.</p>}
       <p>Bei einem vollständigen Rechnerstillstand zusätzlich <code>scripts/monitor-cat.ps1</code> auf dem Server starten.</p>
       <button className="top-engine-button" type="button" onClick={onClose}>Schließen</button>
