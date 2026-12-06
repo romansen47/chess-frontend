@@ -51,7 +51,7 @@ describe("LiveBroadcastPanel polling", () => {
       onDialogClose={vi.fn()}
     />);
 
-    fireEvent.change(screen.getByLabelText("Open live broadcast"), {
+    fireEvent.change(screen.getByLabelText("Lichess broadcast or public HTTPS PGN URL"), {
       target: { value: "https://lichess.org/broadcast/abcdefgh" },
     });
     fireEvent.click(screen.getByText("Open broadcast"));
