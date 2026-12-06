@@ -19,6 +19,7 @@ interface Options {
   engine: ChessEngineState;
   game: ChessGameState;
   analysisReplayActive: boolean;
+  broadcastActive: boolean;
   analysisReplayActiveRef: { current: boolean };
   setAnalysisSettings: Dispatch<SetStateAction<AnalysisReplaySettings>>;
 }
@@ -37,7 +38,7 @@ export function useChessLiveEvaluation(options: Options) {
         snapshot.game.startingPositionId ?? 518,
       );
       board.liveEvaluationPositionRef.current = position;
-      return snapshot.importedAnalysisGame ? null : position;
+      return snapshot.importedAnalysisGame && !options.broadcastActive ? null : position;
     } catch (error) {
       console.warn("[ensureLiveEvaluationPosition] could not load authoritative position", error);
       engine.setEvalError(t("evaluation.failed"));
@@ -136,10 +137,10 @@ export function useChessLiveEvaluation(options: Options) {
   useEffect(() => {
     const controller = engine.liveEvaluationControllerRef.current;
     if (!controller) return;
-    if (engine.engineAutoUpdate && !options.analysisReplayActive && !board.uciAnalysisLoaded && !game.clock?.gameState) {
+    if (engine.engineAutoUpdate && !options.analysisReplayActive && (!board.uciAnalysisLoaded || options.broadcastActive) && !game.clock?.gameState) {
       void ensureLiveEvaluationPosition().then((position) => {
         if (!position || !engine.engineAutoUpdateRef.current || options.analysisReplayActiveRef.current
-          || board.uciAnalysisLoadedRef.current || game.gameEndStateRef.current) return;
+          || (board.uciAnalysisLoadedRef.current && !options.broadcastActive) || game.gameEndStateRef.current) return;
         void controller.start(position);
       });
     } else {
@@ -151,7 +152,7 @@ export function useChessLiveEvaluation(options: Options) {
       }
     }
     return () => controller.suspend();
-  }, [engine.engineAutoUpdate, options.analysisReplayActive, board.uciAnalysisLoaded, game.clock?.gameState]);
+  }, [engine.engineAutoUpdate, options.analysisReplayActive, board.uciAnalysisLoaded, options.broadcastActive, game.clock?.gameState]);
 
   useEffect(() => {
     const controller = engine.liveEvaluationControllerRef.current;
