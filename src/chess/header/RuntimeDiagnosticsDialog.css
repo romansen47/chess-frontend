@@ -1,0 +1,28 @@
+.runtime-diagnostics-backdrop {
+  position: fixed;
+  inset: 0;
+  background: #000a;
+  z-index: 2100;
+  display: grid;
+  place-items: center;
+}
+.runtime-diagnostics-dialog {
+  box-sizing: border-box;
+  width: min(680px, 94vw);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 1.3rem;
+  background: #252525;
+  color: #eee;
+  border: 1px solid #777;
+  border-radius: 8px;
+  box-shadow: 0 12px 40px #0008;
+}
+.runtime-diagnostics-dialog pre {
+  padding: 0.8rem;
+  background: #151515;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 0.8rem;
+}
+.runtime-diagnostics-dialog code { overflow-wrap: anywhere; }
