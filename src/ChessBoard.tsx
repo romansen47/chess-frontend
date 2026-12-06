@@ -19,9 +19,12 @@ interface ChessBoardProps {
 
 export const ChessBoard: React.FC<ChessBoardProps> = ({ uiPreferences }) => {
   const [broadcastActive, setBroadcastActive] = useState(false);
+  const [broadcastFollowing, setBroadcastFollowing] = useState(true);
+  const [broadcastSelectedPly, setBroadcastSelectedPly] = useState<number | null>(null);
   const [broadcastStopSignal, setBroadcastStopSignal] = useState(0);
   function stopBroadcast() {
     setBroadcastActive(false);
+    setBroadcastSelectedPly(null);
     setBroadcastStopSignal((value) => value + 1);
   }
   const board = useChessBoardState();
@@ -192,9 +195,20 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({ uiPreferences }) => {
     flipBoardOrientation={flipBoardOrientation}
     broadcast={{
       active: broadcastActive,
+      following: broadcastFollowing,
+      selectedPly: broadcastSelectedPly,
+      setSelectedPly: setBroadcastSelectedPly,
+      onFollowingChange: (follow: boolean) => {
+        setBroadcastFollowing(follow);
+        if (follow) setBroadcastSelectedPly(null);
+        engine.setEngineAutoUpdate(follow);
+      },
       stopSignal: broadcastStopSignal,
       onActiveChange: setBroadcastActive,
-      onGame: (imported: UciGameResponse, initial: boolean) => lifecycle.applyBroadcastGame(imported, initial),
+      onGame: async (imported: UciGameResponse, initial: boolean) => {
+        await lifecycle.applyBroadcastGame(imported, initial);
+        setBroadcastSelectedPly(null);
+      },
       stop: stopBroadcast,
     }}
   />;
