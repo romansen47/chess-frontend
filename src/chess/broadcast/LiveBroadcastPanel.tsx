@@ -13,10 +13,11 @@ interface Props {
   stopSignal: number;
   following: boolean;
   onFollowingChange: (following: boolean) => void;
+  dialogOpen: boolean;
+  onDialogClose: () => void;
 }
 
-export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal, following, onFollowingChange }: Props) {
-  const [dialogOpen, setDialogOpen] = useState(false);
+export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal, following, onFollowingChange, dialogOpen, onDialogClose }: Props) {
   const [urlInput, setUrlInput] = useState("");
   const [url, setUrl] = useState<string | null>(null);
   const [games, setGames] = useState<BroadcastGame[]>([]);
@@ -33,7 +34,7 @@ export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal,
     setGames([]);
     setError(null);
     setBusy(false);
-    setDialogOpen(false);
+    onDialogClose();
     lastImportedRef.current = null;
     onActiveChange(false);
   }
@@ -104,9 +105,7 @@ export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal,
   }, [url, gameIndex, following]);
 
   return <>
-    <div className="broadcast-toolbar">
-      <button type="button" onClick={() => setDialogOpen(true)}>Live Broadcast</button>
-      {url && <>
+    {url && <div className="broadcast-toolbar">
         <strong>LIVE PGN</strong>
         <select aria-label="Broadcast game" value={gameIndex} onChange={(event) => {
           setGameIndex(Number(event.target.value));
@@ -115,17 +114,16 @@ export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal,
             {game.round ? `R${game.round}: ` : ""}{game.white} – {game.black} ({game.result})
           </option>)}
         </select>
-        <button type="button" onClick={() => {
+        <button className="top-engine-button" type="button" onClick={() => {
           if (!following) lastImportedRef.current = null;
           onFollowingChange(!following);
         }}>
           {following ? "Pause updates" : "Follow live"}
         </button>
-        <button type="button" onClick={stop}>Stop</button>
+        <button className="top-engine-button" type="button" onClick={stop}>Stop</button>
         <small>{busy ? "Updating…" : lastUpdated ? `Updated ${lastUpdated}` : "Connecting…"}</small>
-      </>}
       {error && <span className="broadcast-error" role="alert">{error}</span>}
-    </div>
+    </div>}
     {dialogOpen && <div className="broadcast-dialog-backdrop">
       <form className="broadcast-dialog" role="dialog" aria-modal="true"
         aria-label="Open live broadcast" onSubmit={(event) => { event.preventDefault(); begin(); }}>
@@ -137,7 +135,7 @@ export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal,
         <p>Checks for new moves every 15 seconds. An optional Lichess token can be
           configured on the backend using CAT_BROADCAST_LICHESS_TOKEN.</p>
         <div className="broadcast-actions">
-          <button type="button" onClick={() => setDialogOpen(false)}>Cancel</button>
+          <button type="button" onClick={onDialogClose}>Cancel</button>
           <button type="submit">Open broadcast</button>
         </div>
       </form>
