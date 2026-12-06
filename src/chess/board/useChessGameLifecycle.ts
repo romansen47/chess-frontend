@@ -3,6 +3,7 @@ import { useI18n } from "../../i18n/I18nProvider";
 import type { ChessDatabaseLoadedGame } from "../database/chessDatabaseTypes";
 import { formatPlayerDisplayName, formatTimeControlFromSettings } from "../game/gameFormatters";
 import { projectGameState, type GameStateProjectionSource } from "../game/gameStateProjection";
+import { sameLiveEvaluationPosition } from "../evaluation/liveEvaluationUtils";
 import { createNewGame, exportPgn, fetchClock, fetchGameSettings, fetchGameSnapshot, importPgn } from "../api/gameApi";
 import { fetchOpenings } from "../api/openingApi";
 import { terminateBackend, terminateDevelopmentFrontend } from "../api/programApi";
@@ -43,6 +44,7 @@ interface Options {
   synchronizeAfterMoveSequence: () => Promise<void>;
   resetBoardInteraction: () => void;
   loadBoardFromBackend: () => Promise<void>;
+  onGameReplacement?: () => void;
 }
 
 export function useChessGameLifecycle(options: Options) {
@@ -182,7 +184,8 @@ export function useChessGameLifecycle(options: Options) {
 
   function openUciFilePicker() { game.uciFileInputRef.current?.click(); }
 
-  async function applyImportedGame(imported: UciGameResponse | ChessDatabaseLoadedGame) {
+  async function applyImportedGame(imported: UciGameResponse | ChessDatabaseLoadedGame, openAnalysisSettings = true) {
+    if (openAnalysisSettings) options.onGameReplacement?.();
     board.setIsLoadingMoves(true);
     try {
       board.setLoadError(null);
@@ -211,9 +214,36 @@ export function useChessGameLifecycle(options: Options) {
         imported.totalPlies ?? projection.moves.length,
       );
       game.setGameEndState(null);
-      analysis.setShowSettingsDialog(true);
+      analysis.setShowSettingsDialog(openAnalysisSettings);
     } finally {
       board.setIsLoadingMoves(false);
+    }
+  }
+
+
+  /**
+   * Keeps broadcast refreshes out of the expensive regular PGN import path.
+   * In particular, do not reset analysis state or open analysis settings after
+   * each new move. The backend has already selected the ephemeral game.
+   */
+  async function applyBroadcastGame(imported: UciGameResponse, initial: boolean) {
+    if (initial) {
+      await applyImportedGame(imported, false);
+      engine.setEngineAutoUpdate(true);
+      return;
+    }
+    const previousPosition = board.liveEvaluationPositionRef.current;
+    const projection = applyBoardProjection(imported);
+    analysis.restoreAnnotations(imported.annotations);
+    analysis.restoreGameMetadata(imported.pgnTags, true, imported.standardStartingPosition ?? null);
+    analysis.setImportedPlayers(
+      formatPlayerDisplayName(imported.whitePlayerName, "White"),
+      formatPlayerDisplayName(imported.blackPlayerName, "Black"),
+      imported.totalPlies ?? projection.moves.length,
+    );
+    if (engine.engineAutoUpdateRef.current && projection.liveEvaluationPosition
+        && !sameLiveEvaluationPosition(previousPosition, projection.liveEvaluationPosition)) {
+      await engine.liveEvaluationControllerRef.current?.updatePosition(projection.liveEvaluationPosition);
     }
   }
 
@@ -236,6 +266,7 @@ export function useChessGameLifecycle(options: Options) {
   }
 
   async function startNewGame(settings: GameSettings) {
+    options.onGameReplacement?.();
     try {
       board.setIsLoadingMoves(true);
       game.setIsStartingNewGame(true);
@@ -302,7 +333,7 @@ export function useChessGameLifecycle(options: Options) {
 
   return {
     loadClock, openGameSettingsDialog, terminateProgram, saveUciGame, openUciFilePicker,
-    applyImportedGame, handleUciFileSelected, startNewGame,
+    applyImportedGame, applyBroadcastGame, handleUciFileSelected, startNewGame,
   };
 }
 
