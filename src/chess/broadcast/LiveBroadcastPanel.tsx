@@ -11,15 +11,16 @@ interface Props {
   onGame: (game: UciGameResponse, initial: boolean) => Promise<void>;
   onActiveChange: (active: boolean) => void;
   stopSignal: number;
+  following: boolean;
+  onFollowingChange: (following: boolean) => void;
 }
 
-export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal }: Props) {
+export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal, following, onFollowingChange }: Props) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [urlInput, setUrlInput] = useState("");
   const [url, setUrl] = useState<string | null>(null);
   const [games, setGames] = useState<BroadcastGame[]>([]);
   const [gameIndex, setGameIndex] = useState(0);
-  const [following, setFollowing] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,7 +51,7 @@ export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal 
     setGameIndex(0);
     setError(null);
     setLastUpdated(null);
-    setFollowing(true);
+    onFollowingChange(true);
     setUrl(urlInput.trim());
     setDialogOpen(false);
   }
@@ -114,7 +115,10 @@ export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal 
             {game.round ? `R${game.round}: ` : ""}{game.white} – {game.black} ({game.result})
           </option>)}
         </select>
-        <button type="button" onClick={() => setFollowing((value) => !value)}>
+        <button type="button" onClick={() => {
+          if (!following) lastImportedRef.current = null;
+          onFollowingChange(!following);
+        }}>
           {following ? "Pause updates" : "Follow live"}
         </button>
         <button type="button" onClick={stop}>Stop</button>
