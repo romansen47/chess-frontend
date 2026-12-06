@@ -30,6 +30,7 @@ export interface EnginePanelState {
   analysisReplayActive: boolean;
   analysisReplayFinished: boolean;
   uciAnalysisLoaded: boolean;
+  broadcastActive: boolean;
   engineAutoUpdate: boolean;
   liveEvaluationBar: number | null;
   analysisEvaluationEnabled: boolean;
