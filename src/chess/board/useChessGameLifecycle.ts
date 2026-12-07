@@ -5,7 +5,7 @@ import type { ChessDatabaseLoadedGame } from "../database/chessDatabaseTypes";
 import { formatPlayerDisplayName, formatTimeControlFromSettings } from "../game/gameFormatters";
 import { projectGameState, type GameStateProjectionSource } from "../game/gameStateProjection";
 import { sameLiveEvaluationPosition } from "../evaluation/liveEvaluationUtils";
-import { transitionBoardPosition } from "./pieceTransitions";
+import { transitionBoardPosition, type BoardPositionTransition } from "./pieceTransitions";
 import { createNewGame, exportPgn, fetchClock, fetchGameSettings, fetchGameSnapshot, importPgn } from "../api/gameApi";
 import { fetchOpenings } from "../api/openingApi";
 import { terminateBackend, terminateDevelopmentFrontend } from "../api/programApi";
@@ -53,12 +53,14 @@ export function useChessGameLifecycle(options: Options) {
   const { board, engine, game, analysis } = options;
   const { t } = useI18n();
 
-  function applyBoardProjection(source: GameStateProjectionSource) {
+  function applyBoardProjection(source: GameStateProjectionSource, moveTransition?: BoardPositionTransition) {
     const projection = projectGameState(source);
     board.liveEvaluationPositionRef.current = projection.liveEvaluationPosition;
     board.latestMovePlyRef.current = projection.latestPly;
     board.setMoves(projection.moveRows);
-    board.setPieces(projection.pieces);
+    board.setPieces(moveTransition
+      ? (pieces) => transitionBoardPosition(pieces, moveTransition)
+      : projection.pieces);
     board.setLastMove(projection.lastMove);
     return projection;
   }
@@ -236,23 +238,23 @@ export function useChessGameLifecycle(options: Options) {
     }
     const previousPosition = board.liveEvaluationPositionRef.current;
     const previousPly = board.latestMovePlyRef.current;
-    const projection = applyBoardProjection(imported);
-    // Keep piece IDs across exactly one new move, enabling CSS translation
-    // instead of replacing all pieces with newly mounted DOM nodes.
     const latest = imported.moves?.at(-1);
     const previousMove = imported.moves?.at(-2);
-    if (projection.latestPly === previousPly + 1
-        && latest?.uci?.length >= 4
-        && latest.position?.length === 64
-        && (previousMove?.position?.length === 64 || previousPly === 0)) {
-      board.setPieces((pieces) => transitionBoardPosition(pieces, {
-        moveFrom: latest.uci.slice(0, 2),
-        moveTo: latest.uci.slice(2, 4),
-        targetPosition: latest.position,
-        reverse: false,
-        sourcePosition: previousMove?.position,
-      }));
-    }
+    // Animate only one newly received move. Initial loads and missed-move
+    // catchups use the authoritative snapshot without a misleading jump.
+    const transition: BoardPositionTransition | undefined =
+      (imported.totalPlies ?? imported.moves?.length ?? 0) === previousPly + 1
+      && latest?.uci?.length >= 4 && latest.position?.length === 64
+      && (previousMove?.position?.length === 64 || previousPly === 0)
+        ? {
+            moveFrom: latest.uci.slice(0, 2),
+            moveTo: latest.uci.slice(2, 4),
+            targetPosition: latest.position,
+            reverse: false,
+            sourcePosition: previousMove?.position,
+          }
+        : undefined;
+    const projection = applyBoardProjection(imported, transition);
     analysis.restoreAnnotations(imported.annotations);
     analysis.restoreGameMetadata(imported.pgnTags, true, imported.standardStartingPosition ?? null);
     analysis.setImportedPlayers(
