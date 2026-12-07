@@ -49,7 +49,7 @@ describe("LiveBroadcastPanel polling", () => {
     render(<LiveBroadcastPanel onGame={vi.fn()} onActiveChange={vi.fn()} stopSignal={0} following={true} onFollowingChange={vi.fn()} dialogOpen={true} onDialogClose={vi.fn()} />);
     fireEvent.click(await screen.findByText("Prague International Chess Festival 2027"));
     const round = screen.getByRole("button", { name: /Round 1 · Upcoming/ });
-    expect(round).toBeDisabled();
+    expect(round.hasAttribute("disabled")).toBe(true);
     fireEvent.click(round);
     expect(fetchBroadcastPgn).not.toHaveBeenCalled();
   });
