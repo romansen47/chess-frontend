@@ -244,7 +244,7 @@ export function useChessGameLifecycle(options: Options) {
     // catchups use the authoritative snapshot without a misleading jump.
     const transition: BoardPositionTransition | undefined =
       (imported.totalPlies ?? imported.moves?.length ?? 0) === previousPly + 1
-      && latest?.uci?.length >= 4 && latest.position?.length === 64
+      && latest !== undefined && latest.uci.length >= 4 && latest.position?.length === 64
       && (previousMove?.position?.length === 64 || previousPly === 0)
         ? {
             moveFrom: latest.uci.slice(0, 2),
