@@ -44,6 +44,16 @@ describe("LiveBroadcastPanel polling", () => {
     fireEvent.click(screen.getByRole("button", { name: /Round 1/ }));
     await vi.waitFor(() => expect(fetchBroadcastPgn).toHaveBeenCalledWith("https://lichess.org/api/broadcast/round/ymK2ujEG.pgn"));
   });
+  it("marks not-yet-started rounds as upcoming rather than importing an empty game", async () => {
+    vi.mocked(fetchLichessBroadcastCatalog).mockResolvedValue([{ name: "Prague International Chess Festival 2027", url: "https://lichess.org/broadcast/prague/Ab12Cd34", defaultRoundId: "Bc12Cd34", rounds: [{ id: "Bc12Cd34", name: "Round 1", ongoing: false, startsAt: Date.now() + 86_400_000, pgnUrl: "https://lichess.org/api/broadcast/round/Bc12Cd34.pgn" }] }]);
+    render(<LiveBroadcastPanel onGame={vi.fn()} onActiveChange={vi.fn()} stopSignal={0} following={true} onFollowingChange={vi.fn()} dialogOpen={true} onDialogClose={vi.fn()} />);
+    fireEvent.click(await screen.findByText("Prague International Chess Festival 2027"));
+    const round = screen.getByRole("button", { name: /Round 1 · Upcoming/ });
+    expect(round).toBeDisabled();
+    fireEvent.click(round);
+    expect(fetchBroadcastPgn).not.toHaveBeenCalled();
+  });
+
   it("continues polling if the UI/engine application promise never resolves", async () => {
     vi.mocked(fetchLichessBroadcastCatalog).mockResolvedValue([]);
     vi.useFakeTimers();
