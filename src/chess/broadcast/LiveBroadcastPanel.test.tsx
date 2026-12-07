@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchBroadcastPgn, selectBroadcastGame } from "./broadcastApi";
 import { fetchLichessBroadcastCatalog } from "./broadcastCatalog";
@@ -27,6 +27,7 @@ const secondPgn = `[Event "Live"]
 1. e4 e5 *`;
 
 afterEach(() => {
+  cleanup();
   vi.useRealTimers();
   vi.clearAllMocks();
 });
