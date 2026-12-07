@@ -297,6 +297,7 @@ export default function ChessBoardContainer({
       moveHighlightSquares: mainBoardMoveHighlights,
       showCoordinates: uiPreferences.preferences.showBoardCoordinates,
       orientation: board.boardOrientation,
+      broadcastAnimation: broadcast.active && broadcast.following,
       boardContainerRef: interaction.boardContainerRef, onSquareClick: interaction.handleSquareClick,
       onPiecePointerDown: interaction.handlePiecePointerDown, onPiecePointerMove: interaction.handlePiecePointerMove,
       onPiecePointerUp: interaction.handlePiecePointerUp, onPiecePointerCancel: interaction.handlePiecePointerCancel,
