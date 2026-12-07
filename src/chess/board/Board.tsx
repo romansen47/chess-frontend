@@ -38,6 +38,7 @@ interface BoardProps {
   moveHighlightSquares: string[];
   showCoordinates: boolean;
   orientation: BoardOrientation;
+  broadcastAnimation?: boolean;
   boardContainerRef: RefObject<HTMLDivElement | null>;
   onSquareClick: (square: string) => void | Promise<void>;
   onPiecePointerDown: (event: PointerEvent<HTMLDivElement>, piece: Piece) => void | Promise<void>;
@@ -57,6 +58,7 @@ export default function Board({
   moveHighlightSquares,
   showCoordinates,
   orientation,
+  broadcastAnimation = false,
   boardContainerRef,
   onSquareClick,
   onPiecePointerDown,
@@ -171,7 +173,7 @@ export default function Board({
   });
 
   return (
-    <div className="board-container" ref={boardContainerRef} style={boardStyle}>
+    <div className={`board-container${broadcastAnimation ? " board-broadcast-animation" : ""}`} ref={boardContainerRef} style={boardStyle}>
       <div className="board">{squares}</div>
       <div className="pieces-layer">{renderedPieces}</div>
       <BoardArrowOverlay arrows={arrows} orientation={orientation} />
