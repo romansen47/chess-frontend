@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchBroadcastPgn, selectBroadcastGame } from "./broadcastApi";
+import { fetchLichessBroadcastCatalog, type LichessBroadcast } from "./broadcastCatalog";
 import { reportBrowserDiagnostic } from "../diagnostics/browserDiagnostics";
 import { splitBroadcastPgn, type BroadcastGame } from "./broadcastPgn";
 import type { UciGameResponse } from "../types";
@@ -26,6 +27,11 @@ export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal,
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [catalog, setCatalog] = useState<LichessBroadcast[]>([]);
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [catalogReload, setCatalogReload] = useState(0);
   const lastImportedRef = useRef<{ index: number; pgn: string } | null>(null);
   const onGameRef = useRef(onGame);
   onGameRef.current = onGame;
@@ -46,18 +52,43 @@ export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stopSignal]);
 
-  function begin() {
-    if (!urlInput.trim()) return;
+  function begin(source = urlInput.trim()) {
+    if (!source) return;
     lastImportedRef.current = null;
     setGames([]);
     setGameIndex(0);
     setError(null);
     setLastUpdated(null);
     onFollowingChange(true);
-    setUrl(urlInput.trim());
+    setUrl(source);
     onDialogClose();
   }
 
+  useEffect(() => {
+    if (!dialogOpen) return;
+    let cancelled = false;
+    queueMicrotask(() => { if (!cancelled) { setCatalogLoading(true); setCatalogError(null); } });
+    void fetchLichessBroadcastCatalog().then(
+      (items) => {
+        if (cancelled) return;
+        setCatalog(items);
+        setCatalogError(null);
+        setCatalogLoading(false);
+      },
+      (error: unknown) => {
+        if (cancelled) return;
+        setCatalogError(error instanceof Error ? error.message : "Broadcast directory unavailable");
+        setCatalogLoading(false);
+      },
+    );
+    return () => { cancelled = true; };
+  }, [dialogOpen, catalogReload]);
+
+  const visibleBroadcasts = catalog.filter((item) =>
+    item.name.toLowerCase().includes(catalogSearch.trim().toLowerCase())
+    || item.rounds.some((round) =>
+      round.name.toLowerCase().includes(catalogSearch.trim().toLowerCase())));
+  
   useEffect(() => {
     if (!url) return;
     let cancelled = false;
@@ -180,6 +211,38 @@ export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal,
           value={urlInput} onChange={(event) => setUrlInput(event.target.value)} />
         <p>Checks for new moves every 15 seconds. An optional Lichess token can be
           configured on the backend using CAT_BROADCAST_LICHESS_TOKEN.</p>
+        <section className="broadcast-catalog" aria-label="Lichess broadcast directory">
+          <div className="broadcast-catalog-heading">
+            <strong>Browse Lichess broadcasts</strong>
+            <button type="button" onClick={() => setCatalogReload((count) => count + 1)}>
+              Refresh list
+            </button>
+          </div>
+          <input type="search" aria-label="Search Lichess broadcasts"
+            placeholder="Search tournaments or rounds"
+            value={catalogSearch} onChange={(event) => setCatalogSearch(event.target.value)} />
+          {catalogLoading && <p>Loading Lichess broadcasts…</p>}
+          {catalogError && <p role="alert">Could not load Lichess broadcasts: {catalogError}</p>}
+          {!catalogLoading && !catalogError && visibleBroadcasts.length === 0 &&
+            <p>No matching listed broadcasts. You can still paste a URL above.</p>}
+          <div className="broadcast-catalog-results">
+            {visibleBroadcasts.map((broadcast) => (
+              <details key={broadcast.url || broadcast.name}>
+                <summary>{broadcast.name}
+                  {broadcast.rounds.some((round) => round.ongoing) ? " · LIVE" : ""}
+                </summary>
+                <div className="broadcast-catalog-rounds">
+                  {broadcast.rounds.map((round) => (
+                    <button key={round.id} type="button"
+                      onClick={() => begin(round.pgnUrl)}>
+                      {round.name}{round.ongoing ? " · LIVE" : ""}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            ))}
+          </div>
+        </section>
         <div className="broadcast-actions">
           <button type="button" onClick={onDialogClose}>Cancel</button>
           <button type="submit">Open broadcast</button>
