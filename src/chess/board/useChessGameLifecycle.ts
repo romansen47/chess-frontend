@@ -5,6 +5,7 @@ import type { ChessDatabaseLoadedGame } from "../database/chessDatabaseTypes";
 import { formatPlayerDisplayName, formatTimeControlFromSettings } from "../game/gameFormatters";
 import { projectGameState, type GameStateProjectionSource } from "../game/gameStateProjection";
 import { sameLiveEvaluationPosition } from "../evaluation/liveEvaluationUtils";
+import { transitionBoardPosition } from "./pieceTransitions";
 import { createNewGame, exportPgn, fetchClock, fetchGameSettings, fetchGameSnapshot, importPgn } from "../api/gameApi";
 import { fetchOpenings } from "../api/openingApi";
 import { terminateBackend, terminateDevelopmentFrontend } from "../api/programApi";
@@ -234,7 +235,24 @@ export function useChessGameLifecycle(options: Options) {
       return;
     }
     const previousPosition = board.liveEvaluationPositionRef.current;
+    const previousPly = board.latestMovePlyRef.current;
     const projection = applyBoardProjection(imported);
+    // Keep piece IDs across exactly one new move, enabling CSS translation
+    // instead of replacing all pieces with newly mounted DOM nodes.
+    const latest = imported.moves?.at(-1);
+    const previousMove = imported.moves?.at(-2);
+    if (projection.latestPly === previousPly + 1
+        && latest?.uci?.length >= 4
+        && latest.position?.length === 64
+        && (previousMove?.position?.length === 64 || previousPly === 0)) {
+      board.setPieces((pieces) => transitionBoardPosition(pieces, {
+        moveFrom: latest.uci.slice(0, 2),
+        moveTo: latest.uci.slice(2, 4),
+        targetPosition: latest.position,
+        reverse: false,
+        sourcePosition: previousMove?.position,
+      }));
+    }
     analysis.restoreAnnotations(imported.annotations);
     analysis.restoreGameMetadata(imported.pgnTags, true, imported.standardStartingPosition ?? null);
     analysis.setImportedPlayers(
