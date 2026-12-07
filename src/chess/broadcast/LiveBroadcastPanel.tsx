@@ -234,8 +234,12 @@ export default function LiveBroadcastPanel({ onGame, onActiveChange, stopSignal,
                 <div className="broadcast-catalog-rounds">
                   {broadcast.rounds.map((round) => (
                     <button key={round.id} type="button"
+                      disabled={round.startsAt > Date.now()}
+                      title={round.startsAt > Date.now()
+                        ? `Scheduled: ${new Date(round.startsAt).toLocaleString()}`
+                        : undefined}
                       onClick={() => begin(round.pgnUrl)}>
-                      {round.name}{round.ongoing ? " · LIVE" : ""}
+                      {round.name}{round.ongoing ? " · LIVE" : round.startsAt > Date.now() ? " · Upcoming" : ""}
                     </button>
                   ))}
                 </div>
