@@ -3,12 +3,14 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchBroadcastPgn, selectBroadcastGame } from "./broadcastApi";
+import { fetchLichessBroadcastCatalog } from "./broadcastCatalog";
 import LiveBroadcastPanel from "./LiveBroadcastPanel";
 
 vi.mock("./broadcastApi", () => ({
   fetchBroadcastPgn: vi.fn(),
   selectBroadcastGame: vi.fn(),
 }));
+vi.mock("./broadcastCatalog", () => ({ fetchLichessBroadcastCatalog: vi.fn() }));
 vi.mock("../diagnostics/browserDiagnostics", () => ({
   reportBrowserDiagnostic: vi.fn(),
 }));
@@ -30,7 +32,19 @@ afterEach(() => {
 });
 
 describe("LiveBroadcastPanel polling", () => {
+  it("selects a Lichess round without requiring a pasted URL", async () => {
+    vi.mocked(fetchLichessBroadcastCatalog).mockResolvedValue([{ name: "Knight Invitational", url: "https://lichess.org/broadcast/knight-invitational/z0ySxJ2n", defaultRoundId: "ymK2ujEG", rounds: [{ id: "ymK2ujEG", name: "Round 1", ongoing: true, startsAt: 0, pgnUrl: "https://lichess.org/api/broadcast/round/ymK2ujEG.pgn" }] }]);
+    vi.mocked(fetchBroadcastPgn).mockResolvedValue(firstPgn);
+    vi.mocked(selectBroadcastGame).mockResolvedValue({ totalPlies: 1, sideToMove: "black", position: "", moves: [{ ply: 1, uci: "e2e4", san: "e4", position: "" }], whitePlayerName: "Alice", blackPlayerName: "Bob" });
+    render(<LiveBroadcastPanel onGame={vi.fn().mockResolvedValue(undefined)} onActiveChange={vi.fn()} stopSignal={0} following={true} onFollowingChange={vi.fn()} dialogOpen={true} onDialogClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Search Lichess broadcasts"), { target: { value: "Knight" } });
+    const title = await screen.findByText(/Knight Invitational/);
+    fireEvent.click(title);
+    fireEvent.click(screen.getByRole("button", { name: /Round 1/ }));
+    await vi.waitFor(() => expect(fetchBroadcastPgn).toHaveBeenCalledWith("https://lichess.org/api/broadcast/round/ymK2ujEG.pgn"));
+  });
   it("continues polling if the UI/engine application promise never resolves", async () => {
+    vi.mocked(fetchLichessBroadcastCatalog).mockResolvedValue([]);
     vi.useFakeTimers();
     vi.mocked(fetchBroadcastPgn)
       .mockResolvedValueOnce(firstPgn)
