@@ -7,3 +7,14 @@
     transition-duration: 0ms;
   }
 }
+
+/* Broadcast moves are deliberately slower and more readable than local moves. */
+.board-broadcast-animation .pieces-layer .piece:not(.piece-dragging) {
+  transition-duration: 550ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-broadcast-animation .pieces-layer .piece:not(.piece-dragging) {
+    transition-duration: 0ms;
+  }
+}
