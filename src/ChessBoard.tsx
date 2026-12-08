@@ -217,7 +217,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({ uiPreferences }) => {
           const position = lastIsWhite ? latestRow?.whitePosition : latestRow?.blackPosition;
           const uci = lastIsWhite ? latestRow?.whiteUci : latestRow?.blackUci;
           if (position?.length === 64) board.setPieces(mapPositionStringToLocalPieces(position));
-          board.setLastMove(uci?.length >= 4 ? { from: uci.slice(0, 2), to: uci.slice(2, 4) } : null);
+          board.setLastMove(uci && uci.length >= 4 ? { from: uci.slice(0, 2), to: uci.slice(2, 4) } : null);
         }
         // Pausing the broadcast must not switch off the evaluation engine.
       },
