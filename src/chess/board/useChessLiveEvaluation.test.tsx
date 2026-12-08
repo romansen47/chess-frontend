@@ -71,10 +71,49 @@ describe("useChessLiveEvaluation lifecycle", () => {
       game,
       analysisReplayActive: false,
       broadcastActive: false,
+      broadcastSelectedPly: null as number | null,
       analysisReplayActiveRef: { current: false },
       setAnalysisSettings: vi.fn(),
     };
   }
+
+  it("repositions the evaluation engine when navigating broadcast history and returning live", async () => {
+    const options = createOptions();
+    options.broadcastActive = true;
+    options.board.uciAnalysisLoaded = true;
+    options.board.uciAnalysisLoadedRef.current = true;
+    options.board.liveEvaluationPositionRef.current = {
+      uciMoves: ["e2e4", "e7e5", "g1f3"],
+    };
+    options.board.latestMovePlyRef.current = 3;
+    options.engine.engineAutoUpdate = true;
+    options.engine.engineAutoUpdateRef.current = true;
+
+    const { rerender } = renderHook(() => useChessLiveEvaluation(options));
+    await act(async () => { await Promise.resolve(); });
+    expect(controller.start).toHaveBeenLastCalledWith({
+      uciMoves: ["e2e4", "e7e5", "g1f3"],
+    });
+
+    options.broadcastSelectedPly = 1;
+    rerender();
+    await act(async () => { await Promise.resolve(); });
+    expect(controller.start).toHaveBeenLastCalledWith({ uciMoves: ["e2e4"] });
+
+    act(() => listener?.({ type: "evaluation", evaluation: {
+      eval: 0.4, bar: 0.55, lines: [],
+    } }));
+    expect(options.engine.recordEngineEvaluation).toHaveBeenLastCalledWith(
+      1, expect.objectContaining({ eval: 0.4 }),
+    );
+
+    options.broadcastSelectedPly = null;
+    rerender();
+    await act(async () => { await Promise.resolve(); });
+    expect(controller.start).toHaveBeenLastCalledWith({
+      uciMoves: ["e2e4", "e7e5", "g1f3"],
+    });
+  });
 
   it("suppresses an evaluation error arriving after the game ended", () => {
     const options = createOptions("CHECKMATE");
