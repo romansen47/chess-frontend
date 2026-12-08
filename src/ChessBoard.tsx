@@ -5,6 +5,7 @@ import { useComputerMoves } from "./chess/game/useComputerMoves";
 import { useAnalysisController } from "./chess/analysis/useAnalysisController";
 import { useBoardInteraction } from "./chess/board/useBoardInteraction";
 import { useChessBoardState } from "./chess/board/useChessBoardState";
+import { mapPositionStringToLocalPieces } from "./chess/board/positionUtils";
 import { useChessEngineState } from "./chess/board/useChessEngineState";
 import { useChessGameState } from "./chess/board/useChessGameState";
 import { useChessLiveEvaluation } from "./chess/board/useChessLiveEvaluation";
@@ -122,6 +123,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({ uiPreferences }) => {
     game,
     analysisReplayActive: analysis.analysisReplayActive,
     broadcastActive,
+    broadcastSelectedPly,
     analysisReplayActiveRef: analysis.analysisReplayActiveRef,
     setAnalysisSettings: analysis.setAnalysisSettings,
   });
@@ -206,8 +208,18 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({ uiPreferences }) => {
       setSelectedPly: setBroadcastSelectedPly,
       onFollowingChange: (follow: boolean) => {
         setBroadcastFollowing(follow);
-        if (follow) setBroadcastSelectedPly(null);
-        engine.setEngineAutoUpdate(follow);
+        if (follow) {
+          setBroadcastSelectedPly(null);
+          // Resume the latest cached broadcast board immediately. The next
+          // network poll must not be required to restore the visible position.
+          const latestRow = board.moves.at(-1);
+          const lastIsWhite = !latestRow?.blackUci;
+          const position = lastIsWhite ? latestRow?.whitePosition : latestRow?.blackPosition;
+          const uci = lastIsWhite ? latestRow?.whiteUci : latestRow?.blackUci;
+          if (position?.length === 64) board.setPieces(mapPositionStringToLocalPieces(position));
+          board.setLastMove(uci?.length >= 4 ? { from: uci.slice(0, 2), to: uci.slice(2, 4) } : null);
+        }
+        // Pausing the broadcast must not switch off the evaluation engine.
       },
       stopSignal: broadcastStopSignal,
       onActiveChange: setBroadcastActive,
