@@ -145,7 +145,7 @@ export function useChessLiveEvaluation(options: Options) {
       // The broadcast's authoritative move list stays at the live tip. Selecting
       // an older move evaluates just its prefix, without altering the PGN feed.
       const selectedPly = options.broadcastActive ? options.broadcastSelectedPly : null;
-      if (selectedPly !== null) {
+      if (options.broadcastActive) {
         engine.setEngineEval(null);
         engine.setEngineEvaluationPly(null);
         engine.setLiveEvaluationBar(null);
