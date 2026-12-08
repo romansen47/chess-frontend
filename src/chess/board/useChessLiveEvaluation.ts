@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { EngineConfigOverview } from "../../engineConfigTypes";
 import {
   fetchEngineConfigOverview,
@@ -29,6 +29,10 @@ interface Options {
 export function useChessLiveEvaluation(options: Options) {
   const { board, engine, game } = options;
   const { t } = useI18n();
+  // The controller subscribes once; event handlers must read the latest
+  // selected broadcast ply, not the value captured on its first render.
+  const broadcastViewRef = useRef({ active: options.broadcastActive, ply: options.broadcastSelectedPly });
+  broadcastViewRef.current = { active: options.broadcastActive, ply: options.broadcastSelectedPly };
 
   async function ensureLiveEvaluationPosition() {
     if (board.liveEvaluationPositionRef.current) return board.liveEvaluationPositionRef.current;
@@ -115,8 +119,8 @@ export function useChessLiveEvaluation(options: Options) {
     return controller.subscribe((event) => {
       switch (event.type) {
         case "evaluation": {
-          const ply = options.broadcastActive
-            ? (options.broadcastSelectedPly ?? board.latestMovePlyRef.current)
+          const ply = broadcastViewRef.current.active
+            ? (broadcastViewRef.current.ply ?? board.latestMovePlyRef.current)
             : (board.liveEvaluationPositionRef.current?.uciMoves.length
               ?? board.latestMovePlyRef.current);
           engine.recordEngineEvaluation(ply, event.evaluation);
