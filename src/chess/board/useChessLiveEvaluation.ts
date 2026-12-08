@@ -21,6 +21,7 @@ interface Options {
   game: ChessGameState;
   analysisReplayActive: boolean;
   broadcastActive: boolean;
+  broadcastSelectedPly: number | null;
   analysisReplayActiveRef: { current: boolean };
   setAnalysisSettings: Dispatch<SetStateAction<AnalysisReplaySettings>>;
 }
@@ -114,9 +115,10 @@ export function useChessLiveEvaluation(options: Options) {
     return controller.subscribe((event) => {
       switch (event.type) {
         case "evaluation": {
-          const ply =
-            board.liveEvaluationPositionRef.current?.uciMoves.length
-              ?? board.latestMovePlyRef.current;
+          const ply = options.broadcastActive
+            ? (options.broadcastSelectedPly ?? board.latestMovePlyRef.current)
+            : (board.liveEvaluationPositionRef.current?.uciMoves.length
+              ?? board.latestMovePlyRef.current);
           engine.recordEngineEvaluation(ply, event.evaluation);
           break;
         }
@@ -140,10 +142,22 @@ export function useChessLiveEvaluation(options: Options) {
     const controller = engine.liveEvaluationControllerRef.current;
     if (!controller) return;
     if (engine.engineAutoUpdate && !options.analysisReplayActive && (!board.uciAnalysisLoaded || options.broadcastActive) && !game.clock?.gameState) {
+      // The broadcast's authoritative move list stays at the live tip. Selecting
+      // an older move evaluates just its prefix, without altering the PGN feed.
+      const selectedPly = options.broadcastActive ? options.broadcastSelectedPly : null;
+      if (selectedPly !== null) {
+        engine.setEngineEval(null);
+        engine.setEngineEvaluationPly(null);
+        engine.setLiveEvaluationBar(null);
+      }
       void ensureLiveEvaluationPosition().then((position) => {
         if (!position || !engine.engineAutoUpdateRef.current || options.analysisReplayActiveRef.current
           || (board.uciAnalysisLoadedRef.current && !options.broadcastActive) || game.gameEndStateRef.current) return;
-        void controller.start(position);
+        const target = selectedPly === null ? position : {
+          ...position,
+          uciMoves: position.uciMoves.slice(0, Math.min(selectedPly, position.uciMoves.length)),
+        };
+        void controller.start(target);
       });
     } else {
       controller.suspend();
@@ -154,7 +168,7 @@ export function useChessLiveEvaluation(options: Options) {
       }
     }
     return () => controller.suspend();
-  }, [engine.engineAutoUpdate, options.analysisReplayActive, board.uciAnalysisLoaded, options.broadcastActive, game.clock?.gameState]);
+  }, [engine.engineAutoUpdate, options.analysisReplayActive, board.uciAnalysisLoaded, options.broadcastActive, options.broadcastSelectedPly, game.clock?.gameState]);
 
   useEffect(() => {
     const controller = engine.liveEvaluationControllerRef.current;
