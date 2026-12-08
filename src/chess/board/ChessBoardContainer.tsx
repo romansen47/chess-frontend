@@ -7,7 +7,7 @@ import type { MouseEvent } from "react";
 import LiveBroadcastPanel from "../broadcast/LiveBroadcastPanel";
 import { useBroadcastClock } from "../broadcast/useBroadcastClock";
 import { mapPositionStringToLocalPieces } from "./positionUtils";
-import { createEvaluationArrow } from "./boardArrows";
+import { broadcastEvaluationArrows } from "../broadcast/broadcastEvaluationArrows";
 import type { UciGameResponse } from "../types";
 import AnalysisReplayContent from "../analysis/AnalysisReplayContent";
 import type { AnalysisController } from "../analysis/useAnalysisController";
@@ -139,15 +139,13 @@ export default function ChessBoardContainer({
     maxEvaluationArrows: uiPreferences.preferences.analysisEvaluationArrowCount,
   };
   const broadcastEvaluatedPly = broadcast.selectedPly ?? board.latestMovePlyRef.current;
-  const broadcastArrows = broadcast.active
-    && engine.engineAutoUpdate
-    && uiPreferences.preferences.showAnalysisEvaluationArrows
-    && engine.engineEvaluationPly === broadcastEvaluatedPly
-    ? (engine.engineEval?.lines ?? []).slice(0, 3).flatMap((line, rank) => {
-        const arrow = createEvaluationArrow(line.moveArrows?.[0], rank);
-        return arrow ? [arrow] : [];
-      })
-    : [];
+  const broadcastArrows = broadcastEvaluationArrows(
+    engine.engineEval,
+    engine.engineEvaluationPly,
+    broadcastEvaluatedPly,
+    broadcast.active && engine.engineAutoUpdate
+      && uiPreferences.preferences.showAnalysisEvaluationArrows,
+  );
   const mainBoardArrows = broadcast.active
     ? broadcastArrows
     : buildAnalysisBoardArrows(analysisBoardDecorationOptions);
